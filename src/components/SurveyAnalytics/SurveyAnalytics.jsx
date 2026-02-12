@@ -25,7 +25,8 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts';
-import { analyticsData, questions as mockQuestions } from '../../data/mockData';
+import { useAnalytics, useQuestions } from '../../hooks/useSurveys';
+import { analyticsData as fallbackAnalyticsData } from '../../data/mockData';
 import KpiCard from '../common/KpiCard';
 
 const COLORS = ['#16A34A', '#3B82F6', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
@@ -193,7 +194,11 @@ function QuestionAnalysis({ question, data }) {
 }
 
 export default function SurveyAnalytics({ survey }) {
+  const { analytics: fetchedAnalytics, loading: analyticsLoading } = useAnalytics(survey.id);
+  const { questions: surveyQuestions } = useQuestions(survey.id);
   const [period, setPeriod] = useState('all');
+
+  const analyticsData = fetchedAnalytics || fallbackAnalyticsData;
 
   const npsScore = analyticsData.questionAnalytics.q1?.avg
     ? Math.round((analyticsData.questionAnalytics.q1.promoters - analyticsData.questionAnalytics.q1.detractors))
@@ -337,7 +342,7 @@ export default function SurveyAnalytics({ survey }) {
       <div className="mb-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">Question Analysis</h2>
         <div className="space-y-4">
-          {mockQuestions.map((q) => {
+          {surveyQuestions.map((q) => {
             const data = analyticsData.questionAnalytics[q.id];
             if (!data) return null;
             if (q.type === 'text_long') {

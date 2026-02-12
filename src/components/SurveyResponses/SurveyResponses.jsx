@@ -22,7 +22,7 @@ import {
   Award,
   ChevronDown,
 } from 'lucide-react';
-import { responses as mockResponses, questions as mockQuestions } from '../../data/mockData';
+import { useResponses, useQuestions } from '../../hooks/useSurveys';
 import StatusBadge from '../common/StatusBadge';
 import KpiCard from '../common/KpiCard';
 
@@ -147,7 +147,7 @@ function ResponseDetail({ response, onClose }) {
           <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Answers</h4>
           <div className="space-y-4">
             {response.answers.map((answer) => {
-              const question = mockQuestions.find((q) => q.id === answer.questionId);
+              const question = surveyQuestions.find((q) => q.id === answer.questionId);
               return (
                 <div key={answer.questionId} className="bg-white border border-gray-200 rounded-xl p-4">
                   <p className="text-xs text-gray-400 mb-1">Q{question?.order || '?'}</p>
@@ -164,6 +164,8 @@ function ResponseDetail({ response, onClose }) {
 }
 
 export default function SurveyResponses({ survey, addToast }) {
+  const { responses: allResponses, loading: responsesLoading, remove: removeResponse } = useResponses(survey.id);
+  const { questions: surveyQuestions } = useQuestions(survey.id);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [deviceFilter, setDeviceFilter] = useState('all');
@@ -174,7 +176,7 @@ export default function SurveyResponses({ survey, addToast }) {
   const perPage = 10;
 
   const filtered = useMemo(() => {
-    let result = mockResponses.filter((r) => r.surveyId === survey.id);
+    let result = [...allResponses];
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       result = result.filter((r) => r.participantName.toLowerCase().includes(q) || r.participantEmail.toLowerCase().includes(q));
@@ -188,7 +190,7 @@ export default function SurveyResponses({ survey, addToast }) {
   const paginated = filtered.slice((currentPage - 1) * perPage, currentPage * perPage);
 
   const kpis = useMemo(() => {
-    const all = mockResponses.filter((r) => r.surveyId === survey.id);
+    const all = allResponses;
     const completed = all.filter((r) => r.status === 'completed');
     const avgDuration = completed.length > 0 ? Math.round(completed.reduce((s, r) => s + r.duration, 0) / completed.length) : 0;
     const avgScore = completed.length > 0 ? Math.round(completed.reduce((s, r) => s + r.score, 0) / completed.length) : 0;
@@ -360,7 +362,7 @@ export default function SurveyResponses({ survey, addToast }) {
                           <button onClick={() => setSelectedResponse(resp)} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-gray-600" title="View">
                             <Eye className="w-4 h-4" />
                           </button>
-                          <button onClick={() => addToast('Response deleted', 'error')} className="p-1.5 hover:bg-red-50 rounded-lg text-gray-400 hover:text-red-500" title="Delete">
+                          <button onClick={async () => { try { await removeResponse(resp.id); addToast('Response deleted'); } catch { addToast('Error deleting', 'error'); } }} className="p-1.5 hover:bg-red-50 rounded-lg text-gray-400 hover:text-red-500" title="Delete">
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>

@@ -27,7 +27,6 @@ import {
   Monitor,
   Tablet,
 } from 'lucide-react';
-import { surveys as mockSurveys } from '../../data/mockData';
 import StatusBadge from '../common/StatusBadge';
 import KpiCard from '../common/KpiCard';
 
@@ -47,7 +46,7 @@ function formatTimeAgo(dateStr) {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-export default function SurveyList({ onCreateSurvey, onEditSurvey, onViewResponses, onViewAnalytics, onPreview, addToast }) {
+export default function SurveyList({ surveys: surveysProp = [], loading, onCreateSurvey, onEditSurvey, onViewResponses, onViewAnalytics, onPreview, onDeleteSurvey, addToast }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [eventFilter, setEventFilter] = useState('all');
@@ -59,12 +58,12 @@ export default function SurveyList({ onCreateSurvey, onEditSurvey, onViewRespons
   const [perPage, setPerPage] = useState(10);
 
   const events = useMemo(() => {
-    const names = [...new Set(mockSurveys.map((s) => s.eventName))];
+    const names = [...new Set(surveysProp.map((s) => s.eventName))];
     return names;
   }, []);
 
   const filtered = useMemo(() => {
-    let result = [...mockSurveys];
+    let result = [...surveysProp];
 
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
@@ -101,12 +100,12 @@ export default function SurveyList({ onCreateSurvey, onEditSurvey, onViewRespons
   const paginated = filtered.slice((currentPage - 1) * perPage, currentPage * perPage);
 
   const kpis = useMemo(() => {
-    const total = mockSurveys.length;
-    const active = mockSurveys.filter((s) => s.status === 'active').length;
-    const totalResponses = mockSurveys.reduce((sum, s) => sum + s.responsesCount, 0);
+    const total = surveysProp.length;
+    const active = surveysProp.filter((s) => s.status === 'active').length;
+    const totalResponses = surveysProp.reduce((sum, s) => sum + s.responsesCount, 0);
     const avgCompletion = Math.round(
-      mockSurveys.filter((s) => s.responsesCount > 0).reduce((sum, s) => sum + s.completionRate, 0) /
-        Math.max(mockSurveys.filter((s) => s.responsesCount > 0).length, 1)
+      surveysProp.filter((s) => s.responsesCount > 0).reduce((sum, s) => sum + s.completionRate, 0) /
+        Math.max(surveysProp.filter((s) => s.responsesCount > 0).length, 1)
     );
     return { total, active, totalResponses, avgCompletion };
   }, []);
@@ -405,7 +404,7 @@ export default function SurveyList({ onCreateSurvey, onEditSurvey, onViewRespons
                                 <PlayCircle className="w-4 h-4" /> Resume
                               </button>
                             ) : null}
-                            <button onClick={() => { addToast('Survey deleted', 'error'); setActionMenuId(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50">
+                            <button onClick={async () => { if (onDeleteSurvey) { try { await onDeleteSurvey(survey.id); addToast('Survey deleted'); } catch { addToast('Error deleting survey', 'error'); } } else { addToast('Survey deleted', 'error'); } setActionMenuId(null); }} className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50">
                               <Trash2 className="w-4 h-4" /> Delete
                             </button>
                           </div>

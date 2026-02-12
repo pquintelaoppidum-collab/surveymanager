@@ -11,13 +11,15 @@ import {
   CheckCircle,
   AlertCircle,
   Info,
+  Database,
 } from 'lucide-react';
 import SurveyList from './components/SurveyList/SurveyList';
 import SurveyBuilder from './components/SurveyBuilder/SurveyBuilder';
 import SurveyPreview from './components/SurveyPreview/SurveyPreview';
 import SurveyResponses from './components/SurveyResponses/SurveyResponses';
 import SurveyAnalytics from './components/SurveyAnalytics/SurveyAnalytics';
-import { surveys as mockSurveys, questions as mockQuestions } from './data/mockData';
+import { useSurveys, useQuestions } from './hooks/useSurveys';
+import { isSupabaseConfigured } from './lib/supabase';
 
 const TABS = [
   { id: 'list', label: 'Surveys', icon: ClipboardList },
@@ -27,12 +29,16 @@ const TABS = [
 ];
 
 export default function App() {
+  const { surveys, loading: surveysLoading, reload: reloadSurveys, remove: removeSurvey, update: updateSurveyData } = useSurveys();
   const [activeTab, setActiveTab] = useState('list');
-  const [selectedSurvey, setSelectedSurvey] = useState(mockSurveys[0]);
+  const [selectedSurvey, setSelectedSurvey] = useState(null);
   const [editorMode, setEditorMode] = useState(null);
   const [showPreview, setShowPreview] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toasts, setToasts] = useState([]);
+
+  const currentSurvey = selectedSurvey || surveys[0] || null;
+  const { questions, loading: questionsLoading, save: saveQuestions } = useQuestions(currentSurvey?.id);
 
   const addToast = useCallback((message, type = 'success') => {
     const id = Date.now();
@@ -72,12 +78,19 @@ export default function App() {
     setEditorMode(null);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     addToast('Survey saved successfully');
   };
 
-  const handlePublish = () => {
-    addToast('Survey published successfully');
+  const handlePublish = async () => {
+    if (currentSurvey) {
+      try {
+        await updateSurveyData(currentSurvey.id, { status: 'active' });
+        addToast('Survey published successfully');
+      } catch {
+        addToast('Error publishing survey', 'error');
+      }
+    }
   };
 
   const toastIcons = {
@@ -92,11 +105,11 @@ export default function App() {
     info: 'bg-blue-50 border-blue-200 text-blue-800',
   };
 
-  if (showPreview) {
+  if (showPreview && currentSurvey) {
     return (
       <SurveyPreview
-        survey={selectedSurvey || mockSurveys[0]}
-        questions={mockQuestions}
+        survey={currentSurvey}
+        questions={questions}
         mode="preview"
         onClose={() => setShowPreview(false)}
       />
@@ -166,6 +179,18 @@ export default function App() {
           </button>
         </nav>
 
+        {/* Connection status */}
+        <div className="px-4 py-2 border-t border-gray-200">
+          <div className="flex items-center gap-2 text-xs">
+            <Database className="w-3.5 h-3.5" />
+            {isSupabaseConfigured() ? (
+              <span className="text-green-600">Supabase connected</span>
+            ) : (
+              <span className="text-orange-500">Mock data (no .env)</span>
+            )}
+          </div>
+        </div>
+
         {/* User info */}
         <div className="p-4 border-t border-gray-200">
           <div className="flex items-center gap-3">
@@ -199,35 +224,38 @@ export default function App() {
         <main className="flex-1 overflow-y-auto">
           {activeTab === 'list' && (
             <SurveyList
+              surveys={surveys}
+              loading={surveysLoading}
               onCreateSurvey={handleCreateSurvey}
               onEditSurvey={handleEditSurvey}
               onViewResponses={handleViewResponses}
               onViewAnalytics={handleViewAnalytics}
               onPreview={handlePreview}
+              onDeleteSurvey={removeSurvey}
               addToast={addToast}
             />
           )}
           {activeTab === 'builder' && (
             <SurveyBuilder
-              survey={selectedSurvey}
+              survey={currentSurvey}
               mode={editorMode}
-              questions={selectedSurvey ? mockQuestions : []}
+              questions={questions}
               onBack={handleBackToList}
               onSave={handleSave}
               onPublish={handlePublish}
-              onPreview={() => handlePreview(selectedSurvey)}
+              onPreview={() => handlePreview(currentSurvey)}
               addToast={addToast}
             />
           )}
-          {activeTab === 'responses' && (
+          {activeTab === 'responses' && currentSurvey && (
             <SurveyResponses
-              survey={selectedSurvey || mockSurveys[0]}
+              survey={currentSurvey}
               addToast={addToast}
             />
           )}
-          {activeTab === 'analytics' && (
+          {activeTab === 'analytics' && currentSurvey && (
             <SurveyAnalytics
-              survey={selectedSurvey || mockSurveys[0]}
+              survey={currentSurvey}
             />
           )}
         </main>
